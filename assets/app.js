@@ -128,6 +128,12 @@
       f.replaceWith(span);
       created.push(span);
     });
+    // Chrome setzt beim Tippen nach fontSize=7 teils "font-size: xxx-large" statt <font size=7>
+    if (pendingSizePt) {
+      root.querySelectorAll('[style*="xxx-large"]').forEach((el) => {
+        if (el.style.fontSize === 'xxx-large') el.style.fontSize = pendingSizePt + 'pt';
+      });
+    }
     return created;
   }
 
@@ -200,6 +206,88 @@
       try { on = document.queryCommandState(b.dataset.cmd); } catch (e) { /* ignorieren */ }
       b.classList.toggle('active', on);
     });
+    updateFontSelects();
+  }
+
+  // ---------------------------------------------------------------- Schriftart/-größe der Markierung anzeigen
+  const firstFamily = (f) => (f || '').split(',')[0].replace(/['"]/g, '').trim().toLowerCase();
+
+  /** Elemente, deren Text in der aktuellen Markierung liegt (bzw. das Element am Cursor). */
+  function selectedElements() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return [];
+    const r = sel.getRangeAt(0);
+    if (!editor.contains(r.commonAncestorContainer)) return [];
+    const elOf = (n) => (n.nodeType === 3 ? n.parentNode : n);
+    if (r.collapsed) return [elOf(r.startContainer)];
+    const out = [];
+    const root = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentNode : r.commonAncestorContainer;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n && out.length < 500; n = walker.nextNode()) {
+      if (!r.intersectsNode(n) || !n.nodeValue.trim()) continue;
+      if (n === r.startContainer && r.startOffset >= n.nodeValue.length) continue;
+      if (n === r.endContainer && r.endOffset === 0) continue;
+      out.push(n.parentNode);
+    }
+    return out.length ? out : [elOf(r.startContainer)];
+  }
+
+  /** Setzt ein Auswahlfeld auf einen Wert; fehlt die Option, wird eine Zusatzoption angelegt. */
+  function showInSelect(select, value, label) {
+    let dyn = select.querySelector('option[data-dyn]');
+    if (value === null) { select.value = ''; return; }
+    const match = [...select.options].find((o) => !o.dataset.dyn && o.value && o.value === value);
+    if (match) { select.value = match.value; return; }
+    if (!dyn) { dyn = new Option('', ''); dyn.dataset.dyn = '1'; select.add(dyn); }
+    dyn.value = value;
+    dyn.textContent = label;
+    select.value = value;
+  }
+
+  // Bei Cursor ohne Markierung gilt eine gewählte Schrift/Größe erst für den nächsten getippten Text.
+  // Bis dahin soll die Leiste die gewählte Einstellung zeigen, nicht die des Texts davor.
+  let typingOverride = null;
+  function rememberTypingStyle(kind, value) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) { typingOverride = null; return; }
+    if (!typingOverride || typingOverride.node !== sel.anchorNode || typingOverride.offset !== sel.anchorOffset) {
+      typingOverride = { node: sel.anchorNode, offset: sel.anchorOffset };
+    }
+    typingOverride[kind] = value;
+  }
+
+  function updateFontSelects() {
+    if (sourceMode) return;
+    const sel = window.getSelection();
+    if (typingOverride && !(sel.isCollapsed && sel.anchorNode === typingOverride.node && sel.anchorOffset === typingOverride.offset)) {
+      typingOverride = null;
+    }
+    const els = selectedElements();
+    if (!els.length) return;
+    const fams = new Set(), sizes = new Set();
+    let famRaw = '';
+    els.forEach((el) => {
+      const cs = getComputedStyle(el);
+      fams.add(firstFamily(cs.fontFamily));
+      famRaw = cs.fontFamily;
+      sizes.add(Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2); // px -> pt, auf 0,5 gerundet
+    });
+
+    const fSel = $('tb-font');
+    if (typingOverride && typingOverride.font) showInSelect(fSel, typingOverride.font);
+    else if (fams.size === 1) {
+      const fam = [...fams][0];
+      const opt = [...fSel.options].find((o) => o.value && !o.dataset.dyn && firstFamily(o.value) === fam);
+      if (opt) showInSelect(fSel, opt.value);
+      else showInSelect(fSel, famRaw, famRaw.split(',')[0].replace(/['"]/g, '').trim());
+    } else showInSelect(fSel, null); // gemischt
+
+    const sSel = $('tb-size');
+    if (typingOverride && typingOverride.size) showInSelect(sSel, typingOverride.size);
+    else if (sizes.size === 1) {
+      const pt = String([...sizes][0]);
+      showInSelect(sSel, pt, pt.replace('.', ','));
+    } else showInSelect(sSel, null);
   }
 
   function toggleSource() {
@@ -226,8 +314,21 @@
   document.querySelectorAll('#toolbar button').forEach((b) => b.addEventListener('mousedown', (e) => e.preventDefault()));
   document.querySelectorAll('#toolbar button[data-cmd]').forEach((b) => b.addEventListener('click', () => exec(b.dataset.cmd)));
 
-  $('tb-font').addEventListener('change', (e) => { if (e.target.value) exec('fontName', e.target.value); e.target.value = ''; });
-  $('tb-size').addEventListener('change', (e) => { if (e.target.value) applyFontSize(e.target.value); e.target.value = ''; });
+  $('tb-font').addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    restoreSelection();
+    rememberTypingStyle('font', v);
+    exec('fontName', v);
+  });
+  $('tb-size').addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    restoreSelection();
+    rememberTypingStyle('size', v);
+    applyFontSize(v);
+    updateToolbar();
+  });
   $('tb-color').addEventListener('input', (e) => { e.target.parentNode.style.borderBottomColor = e.target.value; exec('foreColor', e.target.value); });
   $('tb-bg').addEventListener('input', (e) => { e.target.parentNode.style.borderBottomColor = e.target.value; exec('hiliteColor', e.target.value); });
   $('tb-link').addEventListener('click', () => {
@@ -240,7 +341,9 @@
   editor.addEventListener('keyup', () => { saveSelection(); updateToolbar(); });
   editor.addEventListener('mouseup', () => { saveSelection(); updateToolbar(); });
   editor.addEventListener('input', () => { if (!applyingSize) normalizeFonts(editor); });
-  document.addEventListener('selectionchange', () => { if (document.activeElement === editor) saveSelection(); });
+  document.addEventListener('selectionchange', () => {
+    if (document.activeElement === editor) { saveSelection(); updateToolbar(); }
+  });
 
   // Eingefügte Inhalte bereinigen (z. B. aus Word/Outlook)
   editor.addEventListener('paste', (e) => {
