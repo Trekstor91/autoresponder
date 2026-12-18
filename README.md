@@ -46,11 +46,8 @@ zwar auf die angemeldete Adresse ein, trotzdem muss `config.php` besonders gesch
 | Anlegen/Ändern | `Email::add_auto_responder` | `email` (lokaler Teil), `domain`, `from`, `subject`, `body`, `is_html=1`, `charset=utf-8`, `interval` (Stunden), `start`/`stop` (Unix-Zeit, weggelassen = sofort/nie) |
 | Löschen | `Email::delete_auto_responder` | `email` (vollständige Adresse) |
 
-> **Hinweis:** Diese Funktionen, Parameter und der Webmail-Login (`POST /login/?login_only=1`,
-> Antwort mit `security_token`) wurden nur gegen einen nachgebauten Test-Server geprüft, nicht gegen
-> die offizielle cPanel-Dokumentation und nicht gegen einen echten Server. Bitte vor dem
-> produktiven Einsatz mit einem Testpostfach prüfen. Alle cPanel-spezifischen Aufrufe liegen in
-> `lib/CpanelClient.php` und `api.php`.
+> **Getestet:** Das Tool wurde im Dezember 2026 an einem echten cPanel-Server erfolgreich getestet.
+> Alle cPanel-spezifischen Aufrufe liegen in `lib/CpanelClient.php` und `api.php`.
 
 ## Sicherheit
 
