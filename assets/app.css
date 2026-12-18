@@ -1,0 +1,54 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; font-size: 15px; background: #f4f5f7; color: #222; }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #1f2a5a; color: #fff; }
+.topbar h1 { font-size: 18px; margin: 0; font-weight: 600; }
+#userbox { display: flex; gap: 12px; align-items: center; }
+main { max-width: 980px; margin: 24px auto; padding: 0 16px; }
+.card { background: #fff; border: 1px solid #dde0e6; border-radius: 6px; padding: 24px; }
+.card.narrow { max-width: 420px; margin: 40px auto; }
+h2 { margin-top: 0; }
+label { display: block; font-weight: 600; margin: 16px 0 6px; }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=datetime-local], select {
+  font: inherit; padding: 7px 10px; border: 1px solid #c4c8d0; border-radius: 4px; background: #fff;
+}
+input[type=text], input[type=email], input[type=password] { width: 100%; }
+input[type=number] { width: 120px; }
+.hint { color: #666; font-size: 13px; margin: 6px 0 0; }
+.btn { font: inherit; padding: 8px 16px; border-radius: 4px; border: 1px solid transparent; cursor: pointer; }
+.btn-primary { background: #2d6cdf; color: #fff; margin-top: 20px; }
+.btn-primary:hover { background: #2358b8; }
+.btn-danger { background: #fff; color: #b3261e; border-color: #b3261e; margin-top: 20px; }
+.btn-danger:hover { background: #fbeceb; }
+.btn-light { background: #fff; color: #1f2a5a; border-color: #c4c8d0; }
+.btn:disabled { opacity: .6; cursor: default; }
+.msg { padding: 10px 14px; border-radius: 4px; margin-bottom: 16px; }
+.msg.ok { background: #e6f4ea; border: 1px solid #a8d5b5; color: #1e5631; }
+.msg.err { background: #fbeceb; border: 1px solid #efb7b3; color: #8a1c15; }
+.status-row { display: flex; justify-content: space-between; align-items: center; }
+.badge { padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.badge.on { background: #e6f4ea; color: #1e5631; }
+.badge.planned { background: #fff4dc; color: #7a5200; }
+.badge.off { background: #eceef2; color: #555; }
+
+.editor-wrap { border: 1px solid #c4c8d0; border-radius: 4px; overflow: hidden; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px; background: #f0f2f5; border-bottom: 1px solid #c4c8d0; }
+.toolbar button, .toolbar .color { min-width: 32px; height: 32px; padding: 0 8px; font: inherit; font-size: 15px; border: 1px solid transparent; border-radius: 4px; background: transparent; cursor: pointer; margin: 0; display: inline-flex; align-items: center; justify-content: center; }
+.toolbar button:hover, .toolbar .color:hover { background: #e1e5ec; border-color: #c4c8d0; }
+.toolbar button.active { background: #d6e2fb; border-color: #9bb5ea; }
+.toolbar select { padding: 4px 6px; height: 32px; }
+.toolbar .sep { width: 1px; height: 22px; background: #c4c8d0; margin: 0 4px; }
+.toolbar .color { position: relative; font-weight: 700; border-bottom: 4px solid #c00000; }
+.toolbar .color.hl { border-bottom-color: #ffff00; }
+.toolbar .color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.editor { min-height: 260px; max-height: 520px; overflow: auto; padding: 14px; outline: none; background: #fff; line-height: 1.4; }
+.editor p { margin: 0 0 1em; }
+.source { width: 100%; min-height: 260px; border: 0; padding: 14px; font: 13px/1.4 Consolas, monospace; resize: vertical; }
+.base-font { margin-top: 8px; font-size: 13px; color: #555; display: flex; gap: 6px; align-items: center; }
+.base-font select { padding: 3px 6px; font-size: 13px; }
+
+fieldset { border: 1px solid #dde0e6; border-radius: 4px; padding: 10px 14px; margin-top: 16px; }
+legend { font-weight: 600; padding: 0 4px; }
+label.radio { font-weight: 400; margin: 6px 0; display: flex; align-items: center; gap: 8px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+.actions { display: flex; justify-content: space-between; }
