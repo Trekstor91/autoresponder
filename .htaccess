@@ -1,0 +1,13 @@
+# Nur index.php, api.php und assets/ sind öffentlich.
+Options -Indexes
+<FilesMatch "^(config\.php|config\.sample\.php|README\.md|\..*)$">
+    Require all denied
+</FilesMatch>
+RedirectMatch 403 ^.*/lib/
+
+# HTTPS erzwingen
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
