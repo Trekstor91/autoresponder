@@ -3,7 +3,7 @@
 
   const $ = (id) => document.getElementById(id);
   const meta = (n) => document.querySelector('meta[name="' + n + '"]').content;
-  const CSRF = meta('csrf-token');
+  let CSRF = meta('csrf-token');
   const DEFAULT_FONT = meta('default-font');
   const DEFAULT_SIZE = meta('default-size');
   const DEFAULT_INTERVAL = meta('default-interval');
@@ -25,6 +25,7 @@
     });
     let json;
     try { json = await res.json(); } catch (e) { json = { ok: false, error: 'Ungültige Serverantwort (HTTP ' + res.status + ').' }; }
+    if (json.csrf) CSRF = json.csrf;
     if (!json.ok && json.relogin) showLogin();
     if (!json.ok) throw new Error(json.error || 'Fehler');
     return json;
@@ -44,17 +45,26 @@
   }
 
   // ---------------------------------------------------------------- Views
-  function showLogin() {
-    $('view-login').hidden = false;
-    $('view-editor').hidden = true;
-    $('userbox').hidden = true;
+  function showView(id) {
+    ['view-login', 'view-pw', 'view-none', 'view-editor'].forEach((v) => { $(v).hidden = v !== id; });
+    $('userbox').hidden = id === 'view-login';
   }
 
-  function showEditor(email) {
-    $('view-login').hidden = true;
-    $('view-editor').hidden = false;
-    $('userbox').hidden = false;
-    $('useremail').textContent = email;
+  function showLogin() { showView('view-login'); }
+
+  const mailbox = () => $('mailbox').value;
+
+  /** Zeigt den Editor (oder den Hinweis „kein Postfach“) für den angemeldeten Zugang. */
+  function showMain(user, mailboxes) {
+    $('username').textContent = user;
+    const sel = $('mailbox');
+    const prev = sel.value;
+    sel.innerHTML = '';
+    mailboxes.forEach((m) => sel.add(new Option(m, m)));
+    if (mailboxes.includes(prev)) sel.value = prev;
+    if (!mailboxes.length) { showView('view-none'); return; }
+    showView('view-editor');
+    loadResponder();
   }
 
   // ---------------------------------------------------------------- Datum
@@ -362,7 +372,7 @@
 
   // ---------------------------------------------------------------- Formular
   function fillForm(exists, r) {
-    $('ar-from').value = r.from || $('useremail').textContent;
+    $('ar-from').value = r.from || mailbox();
     $('ar-subject').value = r.subject || '';
     $('ar-interval').value = exists ? r.interval : DEFAULT_INTERVAL;
     loadBody(r.body || '', r.is_html);
@@ -378,7 +388,7 @@
   async function loadResponder() {
     busy(true);
     try {
-      const res = await api('get');
+      const res = await api('get', { mailbox: mailbox() });
       fillForm(res.exists, res.responder);
     } catch (e) {
       showMsg(e.message, false);
@@ -403,7 +413,7 @@
     if (stop && stop < Date.now() / 1000 && !confirm('Das Enddatum liegt in der Vergangenheit – der Autoresponder wäre sofort inaktiv. Trotzdem speichern?')) return;
 
     const payload = {
-      from: $('ar-from').value.trim() || $('useremail').textContent,
+      from: $('ar-from').value.trim() || mailbox(),
       subject: $('ar-subject').value.trim(),
       body: buildHtml(),
       interval: parseInt($('ar-interval').value, 10) || 0,
@@ -411,7 +421,7 @@
     };
     busy(true);
     try {
-      await api('save', payload);
+      await api('save', Object.assign({ mailbox: mailbox() }, payload));
       showMsg('Autoresponder gespeichert.', true);
       busy(false);
       await loadResponder();
@@ -423,11 +433,11 @@
   });
 
   $('btn-delete').addEventListener('click', async () => {
-    if (!confirm('Autoresponder für ' + $('useremail').textContent + ' wirklich löschen?')) return;
+    if (!confirm('Autoresponder für ' + mailbox() + ' wirklich löschen?')) return;
     hideMsg();
     busy(true);
     try {
-      await api('delete');
+      await api('delete', { mailbox: mailbox() });
       showMsg('Autoresponder gelöscht.', true);
       busy(false);
       await loadResponder();
@@ -446,11 +456,10 @@
     hideMsg();
     busy(true);
     try {
-      const res = await api('login', { email: $('login-email').value, password: $('login-pass').value });
+      const res = await api('login', { username: $('login-user').value, password: $('login-pass').value });
       $('login-pass').value = '';
-      showEditor(res.email);
       busy(false);
-      await loadResponder();
+      showMain(res.user, res.mailboxes);
     } catch (err) {
       showMsg(err.message, false);
     } finally {
@@ -463,10 +472,36 @@
     location.reload();
   });
 
+  $('mailbox').addEventListener('change', () => { hideMsg(); loadResponder(); });
+
+  // ---------------------------------------------------------------- Passwort ändern
+  $('btn-pw').addEventListener('click', () => { hideMsg(); $('form-pw').reset(); showView('view-pw'); });
+  $('pw-cancel').addEventListener('click', () => { hideMsg(); backToMain(); });
+  async function backToMain() {
+    try { const res = await api('status'); if (res.user) showMain(res.user, res.mailboxes); else showLogin(); } catch (e) { showLogin(); }
+  }
+  $('form-pw').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideMsg();
+    if ($('pw-new').value !== $('pw-new2').value) return showMsg('Die neuen Passwörter stimmen nicht überein.', false);
+    busy(true);
+    try {
+      await api('change_password', { old: $('pw-old').value, new: $('pw-new').value });
+      $('form-pw').reset();
+      busy(false);
+      await backToMain();
+      showMsg('Passwort geändert.', true);
+    } catch (err) {
+      showMsg(err.message, false);
+    } finally {
+      busy(false);
+    }
+  });
+
   // ---------------------------------------------------------------- Start
   document.execCommand('defaultParagraphSeparator', false, 'p');
   applyBase();
   api('status').then((res) => {
-    if (res.email) { showEditor(res.email); loadResponder(); } else showLogin();
-  }).catch(() => showLogin());
+    if (res.user) showMain(res.user, res.mailboxes); else showLogin();
+  }).catch((e) => { showLogin(); showMsg(e.message, false); });
 })();

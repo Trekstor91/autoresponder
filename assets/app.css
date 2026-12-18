@@ -50,3 +50,22 @@ label.radio { font-weight: 400; margin: 6px 0; display: flex; align-items: cente
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
 .actions { display: flex; justify-content: space-between; }
+.btn-spaced { margin-top: 20px; }
+.mailbox-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #dde0e6; }
+.mailbox-row label { margin: 0; }
+.mailbox-row select { min-width: 280px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e3e6eb; vertical-align: top; }
+th { font-size: 13px; color: #555; }
+.chip { display: inline-block; background: #eef2fb; border: 1px solid #ccd7f0; border-radius: 10px; padding: 1px 8px; margin: 2px 4px 2px 0; font-size: 13px; }
+.muted { color: #888; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.row-actions .btn { padding: 4px 10px; font-size: 13px; margin-top: 0; }
+.inline-form { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.inline-form > div { flex: 1; min-width: 180px; }
+.inline-form .btn { margin-top: 0; }
+.mb-list { max-height: 320px; overflow: auto; border: 1px solid #dde0e6; border-radius: 4px; padding: 6px 10px; margin-top: 8px; }
+.mb-list label { font-weight: 400; margin: 4px 0; display: flex; gap: 8px; align-items: center; }
+.secret { font: 18px/1.4 Consolas, monospace; letter-spacing: 1px; background: #f4f5f7; padding: 10px; border-radius: 4px; word-break: break-all; }
+.warn { background: #fff4dc; border: 1px solid #f0d08a; color: #6b4a00; padding: 10px 14px; border-radius: 4px; margin-bottom: 16px; }
+.topbar.admin { background: #5a1f2a; }

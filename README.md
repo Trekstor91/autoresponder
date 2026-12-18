@@ -1,57 +1,82 @@
 # Abwesenheitsnotiz – Autoresponder-Tool für cPanel
 
-Kleine PHP-Web-App, mit der ein Postfach-Nutzer seinen cPanel-Autoresponder selbst
-**anzeigen, anlegen, ändern und löschen** kann. Die Anmeldung erfolgt mit der
-**E-Mail-Adresse und dem Passwort des Postfachs**.
+PHP-Web-App zum Verwalten von cPanel-Autorespondern mit **eigenen Programm-Zugängen**.
+Ein **Admin** legt Zugänge an und weist jedem Zugang ein oder mehrere E-Mail-Postfächer zu.
+Jeder Zugang kann nur die Autoresponder der ihm zugewiesenen Postfächer anzeigen, anlegen, ändern und löschen.
+
+## Aufbau
+
+| Bereich | URL | Anmeldung |
+|---|---|---|
+| Nutzer | `index.php` | Benutzername + Passwort |
+| Admin | `admin.php` | Benutzername + Passwort + 6-stelliger Code aus einer Authenticator-App (2FA) |
+
+- **config.php** enthält nur Server-Einstellungen und Geheimnisse: cPanel-Host, API-Token, Datenverzeichnis und Einrichtungsschlüssel.
+- **Zugänge und Zuweisungen** liegen in einer SQLite-Datei in `data_dir`, außerhalb von `public_html`.
+- **cPanel-Zugriff** läuft über einen API-Token des Hosting-Kontos. Postfach-Passwörter werden nicht benötigt.
 
 ## Funktionen
 
-- Login mit E-Mail + Passwort (Webmail-Login von cPanel, Port 2096)
-- Aktuellen Autoresponder auslesen, mit Statusanzeige (aktiv, geplant, abgelaufen, keiner)
-- Felder (in dieser Reihenfolge): **Intervall (Stunden)**, **Start** (sofort/Datum), **Ende** (nie/Datum), **Von**, **Betreff**, **Nachrichtentext**
-- **Von** ist mit der E-Mail-Adresse vorbelegt; bleibt das Feld leer, wird die E-Mail-Adresse verwendet
-- Editor mit Fett, Kursiv, Unterstrichen, Durchgestrichen, Schriftart, Schriftgröße (pt),
-  Schriftfarbe, Hervorhebung, Ausrichtung, Listen, Links, Formatierung entfernen sowie einer HTML-Quelltextansicht
-- Grundschrift und -größe sind nur in `config.php` einstellbar (`default_font`, `default_font_size_pt`)
-- Fest eingestellt: Zeichensatz `utf-8`, HTML = an, E-Mail-Adresse = die angemeldete Adresse
-  (sie kommt serverseitig aus der Sitzung, das Formular kann sie nicht ändern)
-- Die Nachricht wird als vollständiges HTML-Dokument gespeichert, die Grundschrift steht im `<body style>`
+**Nutzer**
+- Auswahl des Postfachs, wenn mehrere zugewiesen sind
+- Felder: Intervall (Stunden), Start (sofort oder Datum), Ende (nie oder Datum), Von, Betreff, Nachrichtentext
+- **Von** ist mit der Postfach-Adresse vorbelegt. Bleibt das Feld leer, wird die Postfach-Adresse verwendet.
+- Editor mit Fett, Kursiv, Unterstrichen, Durchgestrichen, Schriftart, Schriftgröße (pt), Schriftfarbe,
+  Hervorhebung, Ausrichtung, Listen, Links, „Formatierung entfernen“ und HTML-Quelltextansicht
+- Fest eingestellt: Zeichensatz `utf-8`, HTML an. Die Grundschrift wird nur in `config.php` festgelegt.
+- Eigenes Passwort ändern
+
+**Admin** (genau ein Admin, nur Verwaltung)
+- Zugänge anlegen (mit Passwort-Generator), sperren/entsperren, Passwort zurücksetzen, löschen
+- Postfächer zuweisen: Liste aus cPanel (`Email::list_pops`), filterbar, oder Adresse manuell eingeben
+- Eigenes Passwort ändern (mit 2FA-Code)
 
 ## Installation
 
-1. Den Repository-Inhalt in ein Verzeichnis auf dem Webspace hochladen, z. B. `public_html/abwesenheit/`.
-2. `config.sample.php` nach `config.php` kopieren und anpassen:
-   - `cpanel_host`: Hostname des cPanel-Servers, für den das SSL-Zertifikat gilt
-   - `allowed_domains`: z. B. `['encoura.de']`
-3. Die Seite per **HTTPS** aufrufen. PHP ab 7.4 mit der cURL-Erweiterung wird benötigt.
+1. Den Repository-Inhalt hochladen, z. B. nach `public_html/abwesenheit/`.
+2. In cPanel unter **Sicherheit → Manage API Tokens** einen API-Token erstellen.
+3. `config.sample.php` nach `config.php` kopieren und ausfüllen:
+   - `cpanel_host`, `cpanel_user`, `api_token`
+   - `data_dir`: Verzeichnis **außerhalb** von `public_html`, z. B. `/home/CPANELBENUTZER/autoresponder-data`
+   - `allowed_domains`, z. B. `['encoura.de']`
+   - `setup_key`: zufällige Zeichenkette mit mindestens 16 Zeichen
+4. `admin.php` per HTTPS aufrufen. Dort mit dem `setup_key` den Admin einrichten:
+   - den angezeigten Schlüssel in der Authenticator-App eintragen
+   - Benutzername und Passwort festlegen
+   - mit dem Code aus der App bestätigen
+5. Im Admin-Bereich die Zugänge anlegen und Postfächer zuweisen.
 
-Die `.htaccess` sperrt `config.php`, `lib/` und die README für den Webzugriff (Apache/LiteSpeed).
+Voraussetzungen: PHP ab 7.4 mit den Erweiterungen **cURL** und **pdo_sqlite**.
 
-## Betriebsarten (`auth_mode`)
+## Admin-Zugang wiederherstellen
 
-| Modus | Passwortprüfung | API-Aufrufe |
-|---|---|---|
-| `webmail` (Standard) | Webmail-Login des Postfachs | in der Webmail-Sitzung des Postfachs |
-| `api_token` (Fallback) | Webmail-Login des Postfachs | mit cPanel-API-Token des Hosting-Kontos (Port 2083) |
+Wenn Handy oder Passwort verloren gehen:
 
-Den Modus `api_token` nur nutzen, wenn der Server Webmail-Nutzern die Autoresponder-Funktionen
-nicht erlaubt. Der Token hat Vollzugriff auf das cPanel-Konto. Das Tool schränkt die Aufrufe
-zwar auf die angemeldete Adresse ein, trotzdem muss `config.php` besonders geschützt sein.
+1. In `config.php` `'admin_reset' => true` setzen.
+2. `admin.php` aufrufen und den Admin mit dem `setup_key` neu einrichten. Zugänge und Zuweisungen bleiben erhalten.
+3. `admin_reset` sofort wieder auf `false` setzen.
+
+## Sicherheit
+
+- **Passwörter** werden mit `password_hash` gespeichert. Mindestlänge: 10 Zeichen.
+- **Admin:** Pflicht-2FA nach RFC 6238. Ein Code kann nicht zweimal verwendet werden. Admin und Nutzer haben getrennte Sitzungen; die Admin-Sitzung wird nach 30 Minuten Inaktivität beendet (einstellbar).
+- **Login-Bremse:** höchstens 5 Fehlversuche pro IP in 15 Minuten, getrennt für Nutzer und Admin.
+- **Zuweisung:** Bei jeder Anfrage wird serverseitig geprüft, ob das Postfach dem Zugang zugewiesen ist.
+- **Sofortige Abmeldung:** Sperren eines Zugangs oder Zurücksetzen seines Passworts meldet ihn sofort überall ab.
+- **Weitere Schutzmaßnahmen:** CSRF-Token, Session-Cookies mit `HttpOnly` und `SameSite=Strict`, strenge Content-Security-Policy.
+- **Dateischutz:** Die `.htaccess` sperrt `config.php`, `lib/` und `*.sqlite`. Das Datenverzeichnis bekommt eine eigene `.htaccess`.
+  Liegt `data_dir` im Webroot, zeigt der Admin-Bereich eine Warnung.
+- **API-Token:** Er hat Vollzugriff auf das cPanel-Konto. Deshalb `config.php` niemals veröffentlichen.
 
 ## Verwendete cPanel-UAPI-Funktionen
 
 | Aktion | Funktion | Parameter |
 |---|---|---|
+| Postfächer auflisten | `Email::list_pops` | – |
 | Lesen | `Email::get_auto_responder` | `email` (vollständige Adresse) |
 | Anlegen/Ändern | `Email::add_auto_responder` | `email` (lokaler Teil), `domain`, `from`, `subject`, `body`, `is_html=1`, `charset=utf-8`, `interval` (Stunden), `start`/`stop` (Unix-Zeit, weggelassen = sofort/nie) |
 | Löschen | `Email::delete_auto_responder` | `email` (vollständige Adresse) |
 
-> **Getestet:** Das Tool wurde im Dezember 2026 an einem echten cPanel-Server erfolgreich getestet.
-> Alle cPanel-spezifischen Aufrufe liegen in `lib/CpanelClient.php` und `api.php`.
-
-## Sicherheit
-
-- Das Passwort wird nicht gespeichert. Die PHP-Sitzung enthält nur das Webmail-Sitzungs-Cookie und das Token.
-- CSRF-Token für alle API-Aufrufe, Session-Cookie mit `HttpOnly` und `SameSite=Strict`, strenge Content-Security-Policy
-- Login-Bremse: höchstens 5 Fehlversuche pro IP in 15 Minuten
-- Skripte, iframes und `on*`-Attribute werden aus dem HTML entfernt
+> **Teststand:** Die Version mit Postfach-Login wurde im Dezember 2026 an einem echten cPanel-Server erfolgreich getestet.
+> Die Version mit Admin-Bereich und API-Token (Port 2083, `Email::list_pops`) wurde bisher nur gegen einen
+> nachgebauten Test-Server geprüft.
