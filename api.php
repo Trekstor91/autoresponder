@@ -113,6 +113,7 @@ try {
             $start    = isset($input['start']) && $input['start'] !== null ? (int)$input['start'] : null;
             $stop     = isset($input['stop'])  && $input['stop']  !== null ? (int)$input['stop']  : null;
 
+            if ($from === '') $from = $email;
             if ($subject === '') fail('Bitte einen Betreff eingeben.');
             if (trim(strip_tags($body)) === '') fail('Bitte einen Nachrichtentext eingeben.');
             if ($interval < 0) fail('Das Intervall darf nicht negativ sein.');

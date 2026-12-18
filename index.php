@@ -50,8 +50,27 @@ $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
     </div>
 
     <form id="form-ar">
+      <label for="ar-interval">Intervall (Stunden)</label>
+      <input id="ar-interval" type="number" min="0" step="1" required>
+      <p class="hint">Stunden, die gewartet wird, bevor derselbe Absender erneut eine Antwort erhält. 0 = immer antworten.</p>
+
+      <div class="grid2">
+        <fieldset>
+          <legend>Start</legend>
+          <label class="radio"><input type="radio" name="start-mode" value="now" checked> Sofort</label>
+          <label class="radio"><input type="radio" name="start-mode" value="at"> Am
+            <input id="ar-start" type="datetime-local"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Ende</legend>
+          <label class="radio"><input type="radio" name="stop-mode" value="never" checked> Nie</label>
+          <label class="radio"><input type="radio" name="stop-mode" value="at"> Am
+            <input id="ar-stop" type="datetime-local"></label>
+        </fieldset>
+      </div>
+
       <label for="ar-from">Von</label>
-      <input id="ar-from" type="text" maxlength="200" placeholder="z. B. Bernd Hesse | Encoura">
+      <input id="ar-from" type="text" maxlength="200" placeholder="Leer = E-Mail-Adresse">
 
       <label for="ar-subject">Betreff</label>
       <input id="ar-subject" type="text" maxlength="250" required>
@@ -101,42 +120,6 @@ $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
         <div id="editor" class="editor" contenteditable="true" spellcheck="true"></div>
         <textarea id="source" class="source" hidden spellcheck="false"></textarea>
       </div>
-      <div class="base-font">
-        Grundschrift:
-        <select id="base-font">
-          <option value="Arial, sans-serif">Arial</option>
-          <option value="Calibri, Arial, sans-serif">Calibri</option>
-          <option value="Verdana, sans-serif">Verdana</option>
-          <option value="Tahoma, sans-serif">Tahoma</option>
-          <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
-          <option value="Georgia, serif">Georgia</option>
-          <option value="'Times New Roman', serif">Times New Roman</option>
-          <option value="'Courier New', monospace">Courier New</option>
-        </select>
-        <select id="base-size">
-          <option>9</option><option>10</option><option>11</option><option>12</option><option>14</option>
-        </select> pt
-      </div>
-
-      <label for="ar-interval">Intervall (Stunden)</label>
-      <input id="ar-interval" type="number" min="0" step="1" required>
-      <p class="hint">Stunden, die gewartet wird, bevor derselbe Absender erneut eine Antwort erhält. 0 = immer antworten.</p>
-
-      <div class="grid2">
-        <fieldset>
-          <legend>Start</legend>
-          <label class="radio"><input type="radio" name="start-mode" value="now" checked> Sofort</label>
-          <label class="radio"><input type="radio" name="start-mode" value="at"> Am
-            <input id="ar-start" type="datetime-local"></label>
-        </fieldset>
-        <fieldset>
-          <legend>Ende</legend>
-          <label class="radio"><input type="radio" name="stop-mode" value="never" checked> Nie</label>
-          <label class="radio"><input type="radio" name="stop-mode" value="at"> Am
-            <input id="ar-stop" type="datetime-local"></label>
-        </fieldset>
-      </div>
-
       <div class="actions">
         <button type="submit" class="btn btn-primary" id="btn-save">Speichern</button>
         <button type="button" class="btn btn-danger" id="btn-delete">Löschen</button>

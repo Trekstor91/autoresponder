@@ -43,8 +43,6 @@ input[type=number] { width: 120px; }
 .editor { min-height: 260px; max-height: 520px; overflow: auto; padding: 14px; outline: none; background: #fff; line-height: 1.4; }
 .editor p { margin: 0 0 1em; }
 .source { width: 100%; min-height: 260px; border: 0; padding: 14px; font: 13px/1.4 Consolas, monospace; resize: vertical; }
-.base-font { margin-top: 8px; font-size: 13px; color: #555; display: flex; gap: 6px; align-items: center; }
-.base-font select { padding: 3px 6px; font-size: 13px; }
 
 fieldset { border: 1px solid #dde0e6; border-radius: 4px; padding: 10px 14px; margin-top: 16px; }
 legend { font-weight: 600; padding: 0 4px; }

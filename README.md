@@ -8,9 +8,11 @@ Kleine PHP-Web-App, mit der ein Postfach-Nutzer seinen cPanel-Autoresponder selb
 
 - Login mit E-Mail + Passwort (Webmail-Login von cPanel, Port 2096)
 - Aktuellen Autoresponder auslesen, mit Statusanzeige (aktiv, geplant, abgelaufen, keiner)
-- Felder: **Von**, **Betreff**, **Nachrichtentext**, **Intervall (Stunden)**, **Start** (sofort/Datum), **Ende** (nie/Datum)
+- Felder (in dieser Reihenfolge): **Intervall (Stunden)**, **Start** (sofort/Datum), **Ende** (nie/Datum), **Von**, **Betreff**, **Nachrichtentext**
+- **Von** ist mit der E-Mail-Adresse vorbelegt; bleibt das Feld leer, wird die E-Mail-Adresse verwendet
 - Editor mit Fett, Kursiv, Unterstrichen, Durchgestrichen, Schriftart, Schriftgröße (pt),
   Schriftfarbe, Hervorhebung, Ausrichtung, Listen, Links, Formatierung entfernen sowie einer HTML-Quelltextansicht
+- Grundschrift und -größe sind nur in `config.php` einstellbar (`default_font`, `default_font_size_pt`)
 - Fest eingestellt: Zeichensatz `utf-8`, HTML = an, E-Mail-Adresse = die angemeldete Adresse
   (sie kommt serverseitig aus der Sitzung, das Formular kann sie nicht ändern)
 - Die Nachricht wird als vollständiges HTML-Dokument gespeichert, die Grundschrift steht im `<body style>`

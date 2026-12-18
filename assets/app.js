@@ -97,38 +97,20 @@
     });
   }
 
-  function setBase(font, size) {
-    const fSel = $('base-font');
-    if (font && ![...fSel.options].some((o) => o.value === font)) {
-      fSel.add(new Option(font.split(',')[0].replace(/['"]/g, ''), font));
-    }
-    fSel.value = font || DEFAULT_FONT;
-    const sSel = $('base-size');
-    const s = String(size || DEFAULT_SIZE);
-    if (![...sSel.options].some((o) => o.value === s)) sSel.add(new Option(s, s));
-    sSel.value = s;
-    applyBase();
-  }
-
   function applyBase() {
-    editor.style.fontFamily = $('base-font').value;
-    editor.style.fontSize = $('base-size').value + 'pt';
+    editor.style.fontFamily = DEFAULT_FONT;
+    editor.style.fontSize = DEFAULT_SIZE + 'pt';
   }
 
   function loadBody(body, isHtml) {
-    let font = DEFAULT_FONT, size = DEFAULT_SIZE, inner;
+    let inner;
     if (isHtml) {
       const doc = new DOMParser().parseFromString(body, 'text/html');
       stripDangerous(doc);
-      const bs = doc.body.style;
-      if (bs.fontFamily) font = bs.fontFamily;
-      const m = /^([\d.]+)pt$/.exec(bs.fontSize || '');
-      if (m) size = m[1];
       inner = doc.body.innerHTML.trim();
     } else {
       inner = body.split(/\r?\n\r?\n/).map((p) => '<p>' + escapeHtml(p).replace(/\r?\n/g, '<br>') + '</p>').join('');
     }
-    setBase(font, size);
     editor.innerHTML = inner || '<p><br></p>';
   }
 
@@ -163,7 +145,7 @@
 
   function buildHtml() {
     return '<!DOCTYPE html>\n<html lang="de">\n<head>\n<meta charset="UTF-8">\n<title>Abwesenheitsnotiz</title>\n</head>\n' +
-      '<body style="font-family: ' + $('base-font').value.replace(/"/g, "'") + '; font-size: ' + $('base-size').value + 'pt;">\n' +
+      '<body style="font-family: ' + DEFAULT_FONT.replace(/"/g, "'") + '; font-size: ' + DEFAULT_SIZE + 'pt;">\n' +
       editorHtml() + '\n</body>\n</html>';
   }
 
@@ -254,8 +236,6 @@
     exec('createLink', url.trim());
   });
   $('tb-source').addEventListener('click', toggleSource);
-  $('base-font').addEventListener('change', applyBase);
-  $('base-size').addEventListener('change', applyBase);
 
   editor.addEventListener('keyup', () => { saveSelection(); updateToolbar(); });
   editor.addEventListener('mouseup', () => { saveSelection(); updateToolbar(); });
@@ -279,7 +259,7 @@
 
   // ---------------------------------------------------------------- Formular
   function fillForm(exists, r) {
-    $('ar-from').value = r.from || '';
+    $('ar-from').value = r.from || $('useremail').textContent;
     $('ar-subject').value = r.subject || '';
     $('ar-interval').value = exists ? r.interval : DEFAULT_INTERVAL;
     loadBody(r.body || '', r.is_html);
@@ -320,7 +300,7 @@
     if (stop && stop < Date.now() / 1000 && !confirm('Das Enddatum liegt in der Vergangenheit – der Autoresponder wäre sofort inaktiv. Trotzdem speichern?')) return;
 
     const payload = {
-      from: $('ar-from').value.trim(),
+      from: $('ar-from').value.trim() || $('useremail').textContent,
       subject: $('ar-subject').value.trim(),
       body: buildHtml(),
       interval: parseInt($('ar-interval').value, 10) || 0,
@@ -382,7 +362,7 @@
 
   // ---------------------------------------------------------------- Start
   document.execCommand('defaultParagraphSeparator', false, 'p');
-  setBase(DEFAULT_FONT, DEFAULT_SIZE);
+  applyBase();
   api('status').then((res) => {
     if (res.email) { showEditor(res.email); loadResponder(); } else showLogin();
   }).catch(() => showLogin());

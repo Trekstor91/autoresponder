@@ -22,8 +22,9 @@ return [
     // SSL-Zertifikat von cPanel prüfen. Nur zum Testen auf false setzen!
     'verify_ssl'   => true,
 
-    // Standardwerte für einen neuen Autoresponder
+    // Standard-Intervall für einen neuen Autoresponder (Stunden)
     'default_interval_hours' => 8,
+    // Grundschrift der Nachricht (wird als <body style> gespeichert, nicht auf der Website änderbar)
     'default_font'           => 'Arial, sans-serif',
     'default_font_size_pt'   => 11,
 ];
