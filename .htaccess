@@ -1,6 +1,6 @@
-# Nur index.php, api.php und assets/ sind öffentlich.
+# Nur index.php, api.php, admin.php, admin-api.php und assets/ sind öffentlich.
 Options -Indexes
-<FilesMatch "^(config\.php|config\.sample\.php|README\.md|\..*)$">
+<FilesMatch "^(config\.php|config\.sample\.php|README\.md|\..*|.*\.sqlite.*)$">
     Require all denied
 </FilesMatch>
 RedirectMatch 403 ^.*/lib/

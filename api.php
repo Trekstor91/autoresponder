@@ -2,93 +2,71 @@
 declare(strict_types=1);
 
 require __DIR__ . '/lib/bootstrap.php';
-
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: no-store');
-header('X-Content-Type-Options: nosniff');
-
-function respond(array $data, int $code = 200): void
-{
-    http_response_code($code);
-    echo json_encode($data, JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-function fail(string $msg, int $code = 400, bool $relogin = false): void
-{
-    respond(['ok' => false, 'error' => $msg, 'relogin' => $relogin], $code);
-}
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    fail('Nur POST erlaubt.', 405);
-}
-
-$input  = json_decode((string)file_get_contents('php://input'), true) ?: [];
+start_app_session('arsess', (int)($CONFIG['user_idle_minutes'] ?? 480) * 60);
+$input  = json_api_start();
 $action = (string)($input['action'] ?? '');
 
-if (!hash_equals($_SESSION['csrf'], (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''))) {
-    fail('Ungültiges Sicherheits-Token. Bitte Seite neu laden.', 403);
-}
-
-$client = new CpanelClient($CONFIG);
-
 try {
+    $db = open_db($CONFIG);
+    $client = new CpanelClient($CONFIG);
+
     switch ($action) {
         case 'status':
-            respond(['ok' => true, 'email' => $_SESSION['email'] ?? null]);
+            $u = current_user($db, 'user');
+            respond(['ok' => true, 'user' => $u ? $u['username'] : null, 'mailboxes' => $u ? $db->mailboxesOf((int)$u['id']) : []]);
 
         case 'login':
-            if (throttle_blocked()) {
-                fail('Zu viele Fehlversuche. Bitte 15 Minuten warten.', 429);
+            if (throttle_blocked('user', 5)) fail('Zu viele Fehlversuche. Bitte 15 Minuten warten.', 429);
+            $name = trim((string)($input['username'] ?? ''));
+            $pass = (string)($input['password'] ?? '');
+            $u = $db->one("SELECT * FROM users WHERE username = ? AND role = 'user'", [$name]);
+            // Hash auch bei unbekanntem Namen prüfen, damit die Antwortzeit nichts verrät
+            $hash = $u['password_hash'] ?? DUMMY_HASH;
+            if (!password_verify($pass, $hash) || !$u || !(int)$u['active']) {
+                throttle_fail('user');
+                fail('Benutzername oder Passwort falsch.', 401);
             }
-            $email = strtolower(trim((string)($input['email'] ?? '')));
-            $pass  = (string)($input['password'] ?? '');
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $pass === '') {
-                fail('Bitte E-Mail-Adresse und Passwort eingeben.');
+            throttle_reset('user');
+            if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
+                $db->run('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
             }
-            $domain = substr($email, strpos($email, '@') + 1);
-            $allowed = array_map('strtolower', $CONFIG['allowed_domains'] ?? []);
-            if ($allowed && !in_array($domain, $allowed, true)) {
-                fail('Diese Domain ist für das Tool nicht freigegeben.', 403);
-            }
-            try {
-                $sess = $client->webmailLogin($email, $pass);
-            } catch (CpanelException $e) {
-                if ($e->authFailed) throttle_fail();
-                throw $e;
-            }
-            throttle_reset();
-            session_regenerate_id(true);
-            $_SESSION['email'] = $email;
-            if ($CONFIG['auth_mode'] === 'api_token') {
-                // Passwort ist geprüft – die Webmail-Sitzung wird nicht mehr gebraucht.
-                $client->webmailLogout($sess);
-                $_SESSION['webmail'] = null;
-            } else {
-                $_SESSION['webmail'] = $sess;
-            }
-            respond(['ok' => true, 'email' => $email]);
+            $db->run('UPDATE users SET last_login = ? WHERE id = ?', [time(), $u['id']]);
+            login_session($u);
+            respond(['ok' => true, 'user' => $u['username'], 'mailboxes' => $db->mailboxesOf((int)$u['id']), 'csrf' => $_SESSION['csrf']]);
 
         case 'logout':
-            if (!empty($_SESSION['webmail'])) {
-                $client->webmailLogout($_SESSION['webmail']);
-            }
             $_SESSION = [];
             session_destroy();
             respond(['ok' => true]);
     }
 
-    // Ab hier: Anmeldung erforderlich. Die E-Mail-Adresse kommt IMMER aus der Sitzung.
-    if (empty($_SESSION['email'])) {
-        fail('Nicht angemeldet.', 401, true);
+    // ---------------------------------------------------------- ab hier: Anmeldung erforderlich
+    $u = current_user($db, 'user');
+    if (!$u) {
+        $expired = !empty($_SESSION['expired']);
+        fail($expired ? 'Die Sitzung ist abgelaufen. Bitte neu anmelden.' : 'Nicht angemeldet.', 401, true);
     }
-    $email = $_SESSION['email'];
+
+    if ($action === 'change_password') {
+        $old = (string)($input['old'] ?? '');
+        $new = (string)($input['new'] ?? '');
+        if (!password_verify($old, $u['password_hash'])) fail('Das aktuelle Passwort ist falsch.');
+        if ($err = password_ok($new)) fail($err);
+        $db->run('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $u['id']]);
+        $_SESSION['sv'] = (int)$u['session_version'] + 1;
+        respond(['ok' => true]);
+    }
+
+    // Postfach muss dem Zugang zugewiesen sein – bei jeder Anfrage neu geprüft
+    $email = strtolower(trim((string)($input['mailbox'] ?? '')));
+    if (!in_array($email, array_map('strtolower', $db->mailboxesOf((int)$u['id'])), true)) {
+        fail('Dieses Postfach ist Ihrem Zugang nicht zugewiesen.', 403);
+    }
     [$local, $domain] = explode('@', $email, 2);
-    $wm = $_SESSION['webmail'] ?? null;
 
     switch ($action) {
         case 'get':
-            $data = $client->uapi('Email', 'get_auto_responder', ['email' => $email], $wm);
+            $data = $client->uapi('Email', 'get_auto_responder', ['email' => $email]);
             $data = is_array($data) ? $data : [];
             $exists = trim((string)($data['subject'] ?? '')) !== '' || trim((string)($data['body'] ?? '')) !== '';
             respond([
@@ -99,7 +77,7 @@ try {
                     'subject'  => (string)($data['subject'] ?? ''),
                     'body'     => (string)($data['body'] ?? ''),
                     'is_html'  => !empty($data['is_html']),
-                    'interval' => isset($data['interval']) ? (int)$data['interval'] : (int)$CONFIG['default_interval_hours'],
+                    'interval' => isset($data['interval']) && $data['interval'] !== '' ? (int)$data['interval'] : (int)$CONFIG['default_interval_hours'],
                     'start'    => !empty($data['start']) ? (int)$data['start'] : null,
                     'stop'     => !empty($data['stop'])  ? (int)$data['stop']  : null,
                 ],
@@ -137,23 +115,19 @@ try {
             if ($start !== null) $params['start'] = $start;
             if ($stop !== null)  $params['stop']  = $stop;
 
-            $client->uapi('Email', 'add_auto_responder', $params, $wm);
+            $client->uapi('Email', 'add_auto_responder', $params);
             respond(['ok' => true]);
 
         case 'delete':
-            $client->uapi('Email', 'delete_auto_responder', ['email' => $email], $wm);
+            $client->uapi('Email', 'delete_auto_responder', ['email' => $email]);
             respond(['ok' => true]);
 
         default:
             fail('Unbekannte Aktion.');
     }
 } catch (CpanelException $e) {
-    if ($e->authFailed && $action !== 'login') {
-        unset($_SESSION['email'], $_SESSION['webmail']);
-        fail($e->getMessage(), 401, true);
-    }
-    fail($e->getMessage(), $e->authFailed ? 401 : 502);
+    fail($e->getMessage(), 502);
 } catch (Throwable $e) {
     error_log('autoresponder: ' . $e);
-    fail('Interner Fehler.', 500);
+    fail('Interner Fehler. Details stehen im PHP-Fehlerprotokoll.', 500);
 }

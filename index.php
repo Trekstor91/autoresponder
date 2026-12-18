@@ -1,9 +1,8 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
-header('X-Frame-Options: DENY');
-header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'");
+start_app_session('arsess', (int)($CONFIG['user_idle_minutes'] ?? 480) * 60);
+page_headers();
 $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
 ?><!DOCTYPE html>
 <html lang="de">
@@ -21,7 +20,8 @@ $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 <header class="topbar">
   <h1>Abwesenheitsnotiz</h1>
   <div id="userbox" hidden>
-    <span id="useremail"></span>
+    <span id="username"></span>
+    <button type="button" id="btn-pw" class="btn btn-light">Passwort ändern</button>
     <button type="button" id="btn-logout" class="btn btn-light">Abmelden</button>
   </div>
 </header>
@@ -32,18 +32,44 @@ $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
   <!-- Login -->
   <section id="view-login" class="card narrow" hidden>
     <h2>Anmelden</h2>
-    <p class="hint">Mit der E-Mail-Adresse und dem Passwort des Postfachs.</p>
     <form id="form-login" autocomplete="on">
-      <label for="login-email">E-Mail-Adresse</label>
-      <input id="login-email" type="email" autocomplete="username" required>
+      <label for="login-user">Benutzername</label>
+      <input id="login-user" type="text" autocomplete="username" required>
       <label for="login-pass">Passwort</label>
       <input id="login-pass" type="password" autocomplete="current-password" required>
       <button type="submit" class="btn btn-primary">Anmelden</button>
     </form>
   </section>
 
+  <!-- Passwort ändern -->
+  <section id="view-pw" class="card narrow" hidden>
+    <h2>Passwort ändern</h2>
+    <form id="form-pw">
+      <label for="pw-old">Aktuelles Passwort</label>
+      <input id="pw-old" type="password" autocomplete="current-password" required>
+      <label for="pw-new">Neues Passwort (mind. 10 Zeichen)</label>
+      <input id="pw-new" type="password" autocomplete="new-password" minlength="10" required>
+      <label for="pw-new2">Neues Passwort wiederholen</label>
+      <input id="pw-new2" type="password" autocomplete="new-password" minlength="10" required>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Speichern</button>
+        <button type="button" id="pw-cancel" class="btn btn-light btn-spaced">Abbrechen</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Kein Postfach -->
+  <section id="view-none" class="card narrow" hidden>
+    <h2>Kein Postfach zugewiesen</h2>
+    <p>Ihrem Zugang ist noch kein E-Mail-Postfach zugewiesen. Bitte wenden Sie sich an den Administrator.</p>
+  </section>
+
   <!-- Editor -->
   <section id="view-editor" class="card" hidden>
+    <div class="mailbox-row">
+      <label for="mailbox">Postfach</label>
+      <select id="mailbox"></select>
+    </div>
     <div class="status-row">
       <span id="status-badge" class="badge"></span>
       <button type="button" id="btn-reload" class="btn btn-light">Neu laden</button>
